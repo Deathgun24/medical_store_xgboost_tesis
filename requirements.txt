@@ -1,0 +1,10 @@
+flask
+flask-cors
+pandas
+numpy
+psycopg2-binary
+python-dotenv
+openpyxl
+gunicorn
+xgboost
+scikit-learn

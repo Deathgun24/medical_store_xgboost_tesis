@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medical Store - Prediccion XGBoost</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #f4f7fb; color: #0d2d5a; }
+    .nav { height: 58px; background: #0d2d5a; color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; }
+    .brand { font-weight: 700; letter-spacing: .3px; }
+    .brand span { color: #00b4d8; }
+    .container { max-width: 980px; margin: 36px auto; padding: 0 18px; }
+    .card { background: white; border-radius: 16px; padding: 28px; box-shadow: 0 8px 28px rgba(13,45,90,.10); border: 1px solid rgba(13,45,90,.10); }
+    .login-card { max-width: 420px; margin: 60px auto; }
+    h1, h2 { margin-top: 0; }
+    label { font-size: 12px; font-weight: 700; color: #607896; text-transform: uppercase; display: block; margin-bottom: 8px; }
+    input[type="text"], input[type="password"] { width: 100%; height: 44px; border: 1px solid rgba(13,45,90,.20); border-radius: 10px; padding: 0 14px; margin-bottom: 16px; font-size: 15px; }
+    button { border: none; background: #0d2d5a; color: white; border-radius: 10px; min-height: 44px; padding: 0 18px; font-weight: 700; cursor: pointer; }
+    button:disabled { background: #b7c7dc; cursor: not-allowed; }
+    .btn-secondary { background: #1a8fe0; }
+    .logout { background: transparent; border: 1px solid rgba(255,255,255,.35); height: 34px; }
+    .hidden { display: none; }
+    .drop-zone { border: 2px dashed rgba(13,45,90,.25); border-radius: 14px; padding: 34px; text-align: center; margin: 18px 0; background: #fbfdff; }
+    .drop-zone.dragover { border-color: #1a8fe0; background: #eef7ff; }
+    .status { margin-top: 18px; padding: 14px; border-radius: 10px; background: #eef4fb; color: #0d2d5a; white-space: pre-wrap; }
+    .success { background: #e9f8f1; color: #0a7a52; border: 1px solid #bce8d2; }
+    .error { background: #fff1f1; color: #b42318; border: 1px solid #ffd0d0; }
+    .steps { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; margin-top: 20px; }
+    @media (max-width: 720px) { .steps { grid-template-columns: 1fr; } }
+    .mini { background: #f7faff; border: 1px solid rgba(13,45,90,.10); border-radius: 12px; padding: 18px; }
+    .hint { color: #607896; font-size: 14px; line-height: 1.5; }
+    .file-name { font-weight: 700; margin-top: 10px; }
+    .badge { display: inline-block; background: #e6f1fc; color: #1258a0; border-radius: 30px; padding: 5px 10px; font-size: 12px; font-weight: 700; }
+  </style>
+</head>
+<body>
+<nav class="nav">
+  <div class="brand"><span>Medical</span> Store - Prediccion XGBoost</div>
+  <button id="btnLogout" class="logout hidden">Cerrar sesion</button>
+</nav>
+
+<div id="loginView" class="container">
+  <div class="card login-card">
+    <h1>Iniciar sesion</h1>
+    <p class="hint">Ingresa con las credenciales administrativas.</p>
+    <label>Usuario</label>
+    <input id="username" type="text" placeholder="ADM-001" />
+    <label>Contrasena</label>
+    <input id="password" type="password" placeholder="admin123" />
+    <button id="btnLogin" style="width:100%;">Ingresar</button>
+    <div id="loginMsg" class="status error hidden"></div>
+    <p class="hint">Usuario demo: <b>ADM-001</b><br>Contrasena demo: <b>admin123</b></p>
+  </div>
+</div>
+
+<div id="appView" class="container hidden">
+  <div class="card">
+    <span class="badge">Modelo optimizado para tesis aplicada</span>
+    <h1>Panel de carga y prediccion</h1>
+    <p class="hint">Modelo XGBoost con lags, tendencia, estacionalidad mensual, medias moviles, validacion temporal e importancia de variables. Primero sube el Excel/CSV; luego genera y descarga la prediccion 2027.</p>
+    <div class="steps">
+      <div class="mini">
+        <h2>1. Subir datos</h2>
+        <div id="dropZone" class="drop-zone">
+          <p>Arrastra tu archivo aqui o seleccionalo</p>
+          <input id="fileInput" type="file" accept=".csv,.xlsx,.xls" />
+          <div id="fileName" class="file-name"></div>
+        </div>
+        <button id="btnUpload">Subir datos a Supabase</button>
+      </div>
+      <div class="mini">
+        <h2>2. Generar prediccion</h2>
+        <p class="hint">Genera un Excel con predicciones, resumen mensual, metricas, validacion, importancia de variables y metodologia.</p>
+        <button id="btnPredict" class="btn-secondary" disabled>Generar prediccion y descargar Excel</button>
+      </div>
+    </div>
+    <div id="statusBox" class="status hidden"></div>
+  </div>
+</div>
+
+<script>
+const loginView = document.getElementById("loginView");
+const appView = document.getElementById("appView");
+const btnLogin = document.getElementById("btnLogin");
+const btnLogout = document.getElementById("btnLogout");
+const loginMsg = document.getElementById("loginMsg");
+const fileInput = document.getElementById("fileInput");
+const fileName = document.getElementById("fileName");
+const btnUpload = document.getElementById("btnUpload");
+const btnPredict = document.getElementById("btnPredict");
+const statusBox = document.getElementById("statusBox");
+const dropZone = document.getElementById("dropZone");
+
+function showStatus(message, type = "") {
+  statusBox.className = "status " + type;
+  statusBox.textContent = message;
+  statusBox.classList.remove("hidden");
+}
+function showApp() { loginView.classList.add("hidden"); appView.classList.remove("hidden"); btnLogout.classList.remove("hidden"); }
+function showLogin() { appView.classList.add("hidden"); loginView.classList.remove("hidden"); btnLogout.classList.add("hidden"); }
+
+btnLogin.addEventListener("click", async () => {
+  loginMsg.classList.add("hidden");
+  const username = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value.trim();
+  try {
+    const res = await fetch("/api/login", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({username, password}) });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Login invalido");
+    localStorage.setItem("ms_logged", "1");
+    showApp();
+  } catch (err) { loginMsg.textContent = err.message; loginMsg.classList.remove("hidden"); }
+});
+btnLogout.addEventListener("click", () => { localStorage.removeItem("ms_logged"); showLogin(); });
+if (localStorage.getItem("ms_logged") === "1") showApp();
+
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) fileName.textContent = "Archivo seleccionado: " + fileInput.files[0].name; });
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+dropZone.addEventListener("drop", e => { e.preventDefault(); dropZone.classList.remove("dragover"); if (e.dataTransfer.files[0]) { fileInput.files = e.dataTransfer.files; fileName.textContent = "Archivo seleccionado: " + fileInput.files[0].name; } });
+
+btnUpload.addEventListener("click", async () => {
+  if (!fileInput.files[0]) { showStatus("Selecciona un archivo primero.", "error"); return; }
+  btnUpload.disabled = true; btnPredict.disabled = true; showStatus("Subiendo datos a la base de datos...", "");
+  const form = new FormData(); form.append("file", fileInput.files[0]);
+  try {
+    const res = await fetch("/api/upload-sarima", { method: "POST", body: form });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || "Error al subir datos");
+    showStatus("Datos subidos correctamente. Filas insertadas: " + data.rows_inserted + ". Ya puedes generar la prediccion.", "success");
+    btnPredict.disabled = false;
+  } catch (err) { showStatus("Error: " + err.message, "error"); }
+  finally { btnUpload.disabled = false; }
+});
+
+btnPredict.addEventListener("click", async () => {
+  btnPredict.disabled = true;
+  showStatus("Generando prediccion con XGBoost. El Excel se descargara automaticamente...", "");
+  try {
+    const res = await fetch("/api/generar-prediccion", { method: "POST" });
+    if (!res.ok) {
+      let msg = "Error generando prediccion";
+      try { const data = await res.json(); msg = data.error || msg; } catch (_) {}
+      throw new Error(msg);
+    }
+    const blob = await res.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "prediccion_demanda_2027_xgboost.xlsx";
+    document.body.appendChild(a); a.click(); a.remove(); window.URL.revokeObjectURL(url);
+    showStatus("Prediccion generada correctamente. El Excel se descargo en tu equipo.", "success");
+  } catch (err) { showStatus("Error: " + err.message, "error"); }
+  finally { btnPredict.disabled = false; }
+});
+</script>
+</body>
+</html>
