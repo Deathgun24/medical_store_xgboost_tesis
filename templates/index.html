@@ -75,21 +75,33 @@
         <button id="btnPredict" class="btn-secondary" disabled>Generar prediccion y descargar Excel</button>
       </div>
       <div>
-        <a href="https://app.powerbi.com/view?r=eyJrIjoiYzJhNjkyZmQtNDkxMC00ZjAwLWI4NzItNTQyNDE1YzM3Nzk4IiwidCI6Ijk0MDJiMWZkLTJkMjUtNGMxYS04YzQwLWJiY2ViNTJhNDU5OCIsImMiOjR9" 
-        target="_blank" 
-        rel="noopener noreferrer"
-        style="
-        display: inline-block;
+        <button onclick="mostrarDashboard()" style="
         padding: 12px 24px;
         background-color: #0078d4;
         color: white;
-        text-decoration: none;
+        border: none;
         border-radius: 8px;
         font-family: Arial, sans-serif;
         font-weight: bold;
-      ">
+        cursor: pointer;
+        ">
         Ver Dashboard Predicción
-        </a>
+        </button>
+
+      <div id="contenedorDashboard" style="display: none; margin-top: 20px;">
+      <iframe 
+      title="DASHBOARD PREDICCION"
+      src="https://app.powerbi.com/view?r=eyJrIjoiYzJhNjkyZmQtNDkxMC00ZjAwLWI4NzItNTQyNDE1YzM3Nzk4IiwidCI6Ijk0MDJiMWZkLTJkMjUtNGMxYS04YzQwLWJiY2ViNTJhNDU5OCIsImMiOjR9"
+      style="width: 100%; height: 80vh; border: none;"
+      allowfullscreen="true">
+      </iframe>
+    </div>
+
+<script>
+  function mostrarDashboard() {
+    document.getElementById("contenedorDashboard").style.display = "block";
+  }
+</script>
       </div>
     </div>
     <div id="statusBox" class="status hidden"></div>
